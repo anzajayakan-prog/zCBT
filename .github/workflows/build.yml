@@ -11,6 +11,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ekstrak ZIP (kalau ada)
+        run: |
+          ZIP=$(ls *.zip 2>/dev/null | head -n1 || true)
+          if [ -n "$ZIP" ]; then
+            echo "Ekstrak $ZIP"
+            mkdir -p src_extract
+            unzip -q -o "$ZIP" -d src_extract
+          fi
+
+      - name: Cari project Android
+        id: proj
+        run: |
+          ROOT=.
+          [ -d src_extract ] && ROOT=src_extract
+          F=$(find "$ROOT" \( -name settings.gradle.kts -o -name settings.gradle \) -not -path "*/.git/*" | head -n1)
+          if [ -z "$F" ]; then echo "Project Android tidak ditemukan"; exit 1; fi
+          echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,9 +41,10 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: zCBT-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/*.apk
